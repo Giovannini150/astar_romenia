@@ -1,13 +1,11 @@
 
 # -*- coding: utf-8 -*-
 """
-Fase 6: programa completo da busca A* com métricas.
-
-f(n) = g(n) + h(n)
-g(n): custo real percorrido.
-h(n): estimativa até o destino.
-f(n): custo estimado total.
+Fase 6: programa completo da busca A* com métricas
+e parâmetros de execução pelo terminal.
 """
+
+import argparse
 
 from mapa import mapa_romenia, heuristica_bucareste
 
@@ -27,6 +25,9 @@ def busca_a_estrela(inicio, objetivo, grafo, heuristica, mostrar=True):
 
     if objetivo not in grafo:
         raise ValueError(f'Cidade de destino desconhecida: {objetivo}')
+
+    if inicio not in heuristica or objetivo not in heuristica:
+        raise ValueError('Heurística não cadastrada para uma das cidades.')
 
     fronteira = [(heuristica[inicio], 0, inicio, [inicio])]
     explorados = set()
@@ -52,7 +53,6 @@ def busca_a_estrela(inicio, objetivo, grafo, heuristica, mostrar=True):
                 'cidades_exploradas': len(explorados),
                 'passos': len(caminho) - 1
             }
-
             return caminho, g_atual, metricas
 
         if cidade_atual in explorados:
@@ -69,7 +69,6 @@ def busca_a_estrela(inicio, objetivo, grafo, heuristica, mostrar=True):
             )
 
         for vizinho, custo_estrada in grafo.get(cidade_atual, []):
-
             if vizinho not in explorados:
                 novo_g = g_atual + custo_estrada
                 novo_f = novo_g + heuristica[vizinho]
@@ -77,11 +76,9 @@ def busca_a_estrela(inicio, objetivo, grafo, heuristica, mostrar=True):
                 fronteira.append(
                     (novo_f, novo_g, vizinho, caminho + [vizinho])
                 )
-
                 nos_gerados += 1
 
         if mostrar:
-            fronteira.sort(key=lambda no: no[0])
             print('   fronteira:', resumo_fronteira(fronteira))
 
     metricas = {
@@ -96,9 +93,45 @@ def busca_a_estrela(inicio, objetivo, grafo, heuristica, mostrar=True):
 
 
 def main():
-    caminho, custo, metricas = busca_a_estrela(
-        'Arad', 'Bucharest', mapa_romenia, heuristica_bucareste
+    parser = argparse.ArgumentParser(
+        description='Busca de caminhos utilizando o algoritmo A*.'
     )
+
+    parser.add_argument(
+        '--origem',
+        default='Arad',
+        help='Cidade inicial da busca (padrão: Arad).'
+    )
+
+    parser.add_argument(
+        '--destino',
+        default='Bucharest',
+        help='Cidade de destino (padrão: Bucharest).'
+    )
+
+    args = parser.parse_args()
+
+    # A heurística disponível no projeto é específica para Bucharest.
+    # Para outros destinos, h(n)=0 garante uma busca de custo uniforme.
+    if args.destino == 'Bucharest':
+        heuristica = heuristica_bucareste
+    else:
+        heuristica = {cidade: 0 for cidade in mapa_romenia}
+
+        print(
+            'Aviso: destino diferente de Bucharest. '
+            'Será utilizada heurística zero.'
+        )
+
+    try:
+        caminho, custo, metricas = busca_a_estrela(
+            args.origem,
+            args.destino,
+            mapa_romenia,
+            heuristica
+        )
+    except ValueError as erro:
+        parser.error(str(erro))
 
     print()
     print('--- Resultado ---')
@@ -117,23 +150,31 @@ def main():
     print('Cidades exploradas:', metricas['cidades_exploradas'])
     print('Passos:', metricas['passos'])
 
-    if caminho and custo == 418 and len(caminho) - 1 == 4:
+    if args.origem == 'Arad' and args.destino == 'Bucharest':
+        if caminho and custo == 418 and len(caminho) - 1 == 4:
+            print()
+            print('Conferido: resultado esperado de 418 km e 4 passos.')
+
+    if args.destino == 'Bucharest':
         print()
-        print('Conferido: resultado esperado de 418 km e 4 passos.')
+        print('--- Outras origens (sem rastreamento) ---')
 
-    print()
-    print('--- Outras origens (sem rastreamento) ---')
+        for origem in ['Timisoara', 'Oradea', 'Craiova', 'Iasi']:
+            caminho, custo, metricas = busca_a_estrela(
+                origem,
+                'Bucharest',
+                mapa_romenia,
+                heuristica_bucareste,
+                mostrar=False
+            )
 
-    for origem in ['Timisoara', 'Oradea', 'Craiova', 'Iasi']:
-        caminho, custo, metricas = busca_a_estrela(
-            origem, 'Bucharest', mapa_romenia, heuristica_bucareste,
-            mostrar=False
-        )
-
-        if caminho:
-            print(f'{origem:<10} {custo:>4} km | {metricas["nos_expandidos"]} nós expandidos')
-        else:
-            print(f'{origem:<10} Não há caminho até Bucharest.')
+            if caminho:
+                print(
+                    f'{origem:<10} {custo:>4} km | '
+                    f'{metricas["nos_expandidos"]} nós expandidos'
+                )
+            else:
+                print(f'{origem:<10} Não há caminho até Bucharest.')
 
 
 if __name__ == '__main__':
