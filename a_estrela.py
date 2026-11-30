@@ -1,75 +1,102 @@
+
 # -*- coding: utf-8 -*-
 """
-Fase 6: programa completo da busca A*.
+Fase 6: programa completo da busca A* com métricas.
 
 f(n) = g(n) + h(n)
-g(n): custo real percorrido desde a origem.
-h(n): estimativa em linha reta até Bucareste.
-f(n): estimativa do custo total passando pelo nó.
+g(n): custo real percorrido.
+h(n): estimativa até o destino.
+f(n): custo estimado total.
 """
 
 from mapa import mapa_romenia, heuristica_bucareste
 
 
 def resumo_fronteira(fronteira):
-    """Devolve as cidades da fronteira e seus valores f em uma linha."""
+    """Devolve as cidades da fronteira e seus valores f."""
     return ', '.join(
         f'{cidade}({f})' for f, g, cidade, caminho in fronteira
     )
 
 
 def busca_a_estrela(inicio, objetivo, grafo, heuristica, mostrar=True):
-    """Executa A* e devolve (caminho, custo); sem rota, devolve (None, infinito)."""
+    """Executa A* e retorna caminho, custo e métricas."""
+
     if inicio not in grafo:
         raise ValueError(f'Cidade de origem desconhecida: {inicio}')
+
     if objetivo not in grafo:
         raise ValueError(f'Cidade de destino desconhecida: {objetivo}')
 
     fronteira = [(heuristica[inicio], 0, inicio, [inicio])]
     explorados = set()
-    iteracao = 0
+
+    iteracoes = 0
+    nos_expandidos = 0
+    nos_gerados = 0
 
     if mostrar:
         print(f'--- Busca A* de {inicio} para {objetivo} ---')
 
     while fronteira:
-        iteracao += 1
+        iteracoes += 1
         fronteira.sort(key=lambda no: no[0])
+
         f_atual, g_atual, cidade_atual, caminho = fronteira.pop(0)
 
-        if mostrar:
-            print(
-                f'{iteracao}. Expandindo: {cidade_atual} | '
-                f'g(n)={g_atual}, h(n)={heuristica[cidade_atual]} '
-                f'-> f(n)={f_atual}'
-            )
-
-        # Testar o objetivo ao retirar o nó garante escolher o menor f.
         if cidade_atual == objetivo:
-            return caminho, g_atual
+            metricas = {
+                'iteracoes': iteracoes,
+                'nos_expandidos': nos_expandidos,
+                'nos_gerados': nos_gerados,
+                'cidades_exploradas': len(explorados),
+                'passos': len(caminho) - 1
+            }
+
+            return caminho, g_atual, metricas
 
         if cidade_atual in explorados:
             continue
 
         explorados.add(cidade_atual)
+        nos_expandidos += 1
+
+        if mostrar:
+            print(
+                f'{iteracoes}. Expandindo: {cidade_atual} | '
+                f'g(n)={g_atual}, h(n)={heuristica[cidade_atual]} '
+                f'-> f(n)={f_atual}'
+            )
 
         for vizinho, custo_estrada in grafo.get(cidade_atual, []):
+
             if vizinho not in explorados:
                 novo_g = g_atual + custo_estrada
                 novo_f = novo_g + heuristica[vizinho]
+
                 fronteira.append(
                     (novo_f, novo_g, vizinho, caminho + [vizinho])
                 )
+
+                nos_gerados += 1
 
         if mostrar:
             fronteira.sort(key=lambda no: no[0])
             print('   fronteira:', resumo_fronteira(fronteira))
 
-    return None, float('inf')
+    metricas = {
+        'iteracoes': iteracoes,
+        'nos_expandidos': nos_expandidos,
+        'nos_gerados': nos_gerados,
+        'cidades_exploradas': len(explorados),
+        'passos': 0
+    }
+
+    return None, float('inf'), metricas
 
 
 def main():
-    caminho, custo = busca_a_estrela(
+    caminho, custo, metricas = busca_a_estrela(
         'Arad', 'Bucharest', mapa_romenia, heuristica_bucareste
     )
 
@@ -78,25 +105,33 @@ def main():
 
     if caminho:
         print('Caminho encontrado:', ' -> '.join(caminho))
-        print(f'Custo real total: {custo} km em {len(caminho) - 1} passos')
+        print(f'Custo real total: {custo} km')
     else:
         print('Não foi possível encontrar um caminho.')
-        return
-
-    if custo == 418 and len(caminho) - 1 == 4:
-        print('Conferido: igual ao livro (418 km, 4 passos).')
-    else:
-        print('ATENÇÃO: o resultado esperado é 418 km em 4 passos.')
 
     print()
-    print('--- Outras origens (sem rastro) ---')
+    print('--- Métricas da busca ---')
+    print('Iterações:', metricas['iteracoes'])
+    print('Nós expandidos:', metricas['nos_expandidos'])
+    print('Nós gerados:', metricas['nos_gerados'])
+    print('Cidades exploradas:', metricas['cidades_exploradas'])
+    print('Passos:', metricas['passos'])
+
+    if caminho and custo == 418 and len(caminho) - 1 == 4:
+        print()
+        print('Conferido: resultado esperado de 418 km e 4 passos.')
+
+    print()
+    print('--- Outras origens (sem rastreamento) ---')
+
     for origem in ['Timisoara', 'Oradea', 'Craiova', 'Iasi']:
-        caminho, custo = busca_a_estrela(
+        caminho, custo, metricas = busca_a_estrela(
             origem, 'Bucharest', mapa_romenia, heuristica_bucareste,
             mostrar=False
         )
+
         if caminho:
-            print(f'{origem:<10} {custo:>4} km ', ' -> '.join(caminho))
+            print(f'{origem:<10} {custo:>4} km | {metricas["nos_expandidos"]} nós expandidos')
         else:
             print(f'{origem:<10} Não há caminho até Bucharest.')
 
